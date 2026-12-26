@@ -1,5 +1,6 @@
 # Gradle / Android build output
 build/
+!gradle/wrapper/gradle-wrapper.jar
 build-app/
 .gradle/
 local.properties
@@ -18,3 +19,6 @@ secrets.properties
 .DS_Store
 Thumbs.db
 .kotlin/
+
+# Gradle wrapper jar is committed on purpose so the project builds offline
+!gradle/wrapper/gradle-wrapper.jar
