@@ -37,10 +37,10 @@ jobs:
         run: ./gradlew :app:assembleDebug --stacktrace
 
       - name: Unit tests
-        continue-on-error: true
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
       - name: Upload APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: tideline-debug-apk

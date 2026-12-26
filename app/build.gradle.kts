@@ -87,13 +87,13 @@ android {
                 it.maxHeapSize = "520m"
                 it.forkEvery = 3
                 it.jvmArgs("-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1")
-                // Robolectric's android-all jar lives on a network FS by default;
-                // point it at a local copy so sandbox start-up is fast.
-                it.systemProperty("robolectric.offline", "true")
-                it.systemProperty(
-                    "robolectric.dependency.dir",
-                    System.getenv("TIDELINE_ROBO_DIR") ?: "/var/tmp/robo",
-                )
+                // Optional: point Robolectric at a pre-downloaded android-all jar
+                // (useful on offline or network-filesystem builds). CI leaves this
+                // unset and lets Robolectric fetch what it needs.
+                System.getenv("TIDELINE_ROBO_DIR")?.let { roboDir ->
+                    it.systemProperty("robolectric.offline", "true")
+                    it.systemProperty("robolectric.dependency.dir", roboDir)
+                }
             }
         }
     }
