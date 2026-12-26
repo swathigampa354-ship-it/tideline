@@ -37,12 +37,12 @@ class ScannerAndDuplicatesTest {
                     bucketId = "screens", bucketName = "Screenshots",
                 ),
                 FakeMediaSource.item(
-                    5, name = "VID_1.mp4", isVideo = true, sizeBytes = 300_000_000,
+                    5, name = "VID_1.mp4", isVideo = true, sizeBytes = 1_200_000_000,
                     durationMs = 240_000, takenDaysAgo = 900,
                     path = "DCIM/Camera/",
                 ),
                 FakeMediaSource.item(
-                    6, name = "screen-recording.mp4", isVideo = true, sizeBytes = 150_000_000,
+                    6, name = "screen-recording.mp4", isVideo = true, sizeBytes = 800_000_000,
                     durationMs = 600_000, path = "Movies/Screen recordings/",
                     bucketId = "sr", bucketName = "Screen recordings",
                 ),
@@ -50,9 +50,12 @@ class ScannerAndDuplicatesTest {
                     7, name = "chat.jpg", sizeBytes = 80_000, path = "Android/media/com.whatsapp/WhatsApp/Media/",
                     bucketId = "wa", bucketName = "WhatsApp", takenDaysAgo = 90,
                 ),
+                FakeMediaSource.item(10, name = "blurry.jpg", takenDaysAgo = 40),
+                FakeMediaSource.item(11, name = "dark.jpg", takenDaysAgo = 41),
+                FakeMediaSource.item(12, name = "huge.png", sizeBytes = 700_000_000, width = 9000, height = 9000),
             ),
         )
-        graph = AppGraph(context, source, testDatabase(context))
+        graph = AppGraph(context, source, testDatabase(context), testPrefs(context))
     }
 
     @After
@@ -62,13 +65,14 @@ class ScannerAndDuplicatesTest {
         val dao = graph.database.fingerprints()
         dao.upsertAll(
             listOf(
-                // exact duplicates
-                FingerprintEntity(1, 1_000_000, 0, "hash-a", 100L, 4000, 3000, 10.0, 200.0, 1),
-                FingerprintEntity(2, 1_000_000, 0, "hash-a", 100L, 2000, 1500, 10.0, 200.0, 1),
+                // exact duplicates: same content hash, different resolution
+                FingerprintEntity(1, 1_000_000, 0, "hash-a", 100L, 4000, 3000, 180.0, 130.0, 1),
+                FingerprintEntity(2, 1_000_000, 0, "hash-a", 100L, 2000, 1500, 180.0, 130.0, 1),
                 // visually similar but not identical
-                FingerprintEntity(3, 2_000_000, 0, "hash-b", 100L, 8000, 6000, 10.0, 200.0, 1),
-                // blurry + dark screenshot
-                FingerprintEntity(4, 400_000, 0, "hash-c", 999L, 1080, 2400, 5.0, 12.0, 1),
+                FingerprintEntity(3, 2_000_000, 0, "hash-b", 100L, 8000, 6000, 180.0, 130.0, 1),
+                // analysis flags: too soft, then too dark
+                FingerprintEntity(10, 900_000, 0, "hash-c", 999L, 4000, 3000, 5.0, 130.0, 1),
+                FingerprintEntity(11, 900_000, 0, "hash-d", 999L, 4000, 3000, 180.0, 12.0, 1),
             ),
         )
     }
@@ -80,7 +84,7 @@ class ScannerAndDuplicatesTest {
         assertEquals(1, groups.size)
         assertEquals(2, groups.first().items.size)
         assertTrue(groups.first().exact)
-        assertEquals(3L, groups.first().recommendedKeepId)
+        assertEquals(1L, groups.first().recommendedKeepId) // highest resolution wins
     }
 
     @Test
@@ -102,13 +106,15 @@ class ScannerAndDuplicatesTest {
     fun `smart suggestions explain why an item was flagged`() = runTest {
         seedFingerprints()
         val suggestions = graph.smartSuggestions.suggestions()
-        val blurry = suggestions.firstOrNull { it.item.id == 4L && it.reason == SuggestionReason.BLURRY }
-        assertTrue(blurry != null)
-        assertTrue(blurry!!.detail.contains("Sharpness"))
+        val blurry = suggestions.firstOrNull { it.item.id == 10L }
+        assertTrue("blurry item should be suggested", blurry != null)
+        assertEquals(SuggestionReason.BLURRY, blurry!!.reason)
+        assertTrue(blurry.detail, blurry.detail.contains("Sharpness"))
 
-        val dark = suggestions.firstOrNull { it.item.id == 4L && it.reason == SuggestionReason.VERY_DARK }
-        assertTrue(dark != null)
-        assertTrue(dark!!.detail.contains("brightness"))
+        val dark = suggestions.firstOrNull { it.item.id == 11L }
+        assertTrue("dark item should be suggested", dark != null)
+        assertEquals(SuggestionReason.VERY_DARK, dark!!.reason)
+        assertTrue(dark.detail, dark.detail.contains("brightness"))
     }
 
     @Test
@@ -141,7 +147,7 @@ class ScannerAndDuplicatesTest {
     @Test
     fun `diagnostics report the number of cached fingerprints`() = runTest {
         seedFingerprints()
-        assertEquals(4, graph.duplicates.cachedFingerprintCount())
+        assertEquals(5, graph.duplicates.cachedFingerprintCount())
     }
 
     @Test
@@ -163,7 +169,7 @@ class ScannerAndDuplicatesTest {
                 FakeMediaSource.item(11, takenDaysAgo = 0).copy(dateTakenMs = cal.timeInMillis),
             ),
         )
-        val memoryGraph = AppGraph(context, memories, testDatabase(context))
+        val memoryGraph = AppGraph(context, memories, testDatabase(context), testPrefs(context))
         val grouped = memoryGraph.media.onThisDay()
         assertEquals(1, grouped.size)
         memoryGraph.database.close()

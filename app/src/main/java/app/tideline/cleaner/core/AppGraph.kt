@@ -25,10 +25,11 @@ class AppGraph(
     context: Context,
     mediaSourceOverride: MediaSource? = null,
     databaseOverride: AppDatabase? = null,
+    preferencesOverride: UserPreferences? = null,
 ) {
     val appContext: Context = context.applicationContext
 
-    val preferences: UserPreferences = UserPreferences(appContext)
+    val preferences: UserPreferences = preferencesOverride ?: UserPreferences(appContext)
     val database: AppDatabase = databaseOverride ?: AppDatabase.get(appContext)
 
     val mediaSource: MediaSource = mediaSourceOverride ?: MediaStoreDataSource(appContext.contentResolver)

@@ -37,10 +37,26 @@ jobs:
         run: ./gradlew :app:assembleDebug --stacktrace
 
       - name: Unit tests
-        continue-on-error: true
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
+      - name: Print test failures
+        if: failure()
+        run: |
+          python3 - <<'PYEOF'
+          import glob, xml.etree.ElementTree as ET
+          for f in sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml')):
+              root = ET.parse(f).getroot()
+              for case in root.iter('testcase'):
+                  for fail in case.findall('failure'):
+                      print('FAILED', case.get('classname').split('.')[-1], '::', case.get('name'))
+                      print('   ', (fail.get('message') or '').strip()[:400])
+                      text = (fail.text or '').strip().splitlines()
+                      for line in text[:6]:
+                          print('    ', line.strip()[:200])
+          PYEOF
+
       - name: Upload APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: tideline-debug-apk

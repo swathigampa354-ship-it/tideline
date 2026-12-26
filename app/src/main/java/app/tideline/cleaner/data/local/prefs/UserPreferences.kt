@@ -42,9 +42,24 @@ data class AppPreferences(
  * All user state that is not relational. Secrets (the Secret Space verifier and
  * Keystore-wrapped keys) are NOT stored here — see SecretSpaceManager.
  */
-class UserPreferences(private val context: Context) {
+class UserPreferences(context: Context, fileName: String? = null) {
 
-    val flow: Flow<AppPreferences> = context.dataStore.data.map { p ->
+    /**
+     * Defaults to the process-wide DataStore; tests pass a unique name so each
+     * test starts with clean preferences.
+     */
+    private val store: DataStore<Preferences> = if (fileName == null) {
+        context.dataStore
+    } else {
+        androidx.datastore.preferences.core.PreferenceDataStoreFactory.create(
+            produceFile = {
+                java.io.File(context.filesDir, "datastore/$fileName.preferences_pb")
+                    .also { it.parentFile?.mkdirs() }
+            },
+        )
+    }
+
+    val flow: Flow<AppPreferences> = store.data.map { p ->
         AppPreferences(
             onboardingComplete = p[KEY_ONBOARDED] ?: false,
             themeMode = runCatching { ThemeMode.valueOf(p[KEY_THEME] ?: "SYSTEM") }.getOrDefault(ThemeMode.SYSTEM),
@@ -94,7 +109,7 @@ class UserPreferences(private val context: Context) {
 
     suspend fun recordSwipe(epochDay: Long): Int {
         var newCount = 0
-        context.dataStore.edit { p ->
+        store.edit { p ->
             val day = p[KEY_SWIPES_DAY] ?: 0L
             val count = p[KEY_SWIPES] ?: 0
             newCount = if (day == epochDay) count + 1 else 1
@@ -110,11 +125,11 @@ class UserPreferences(private val context: Context) {
     }
 
     suspend fun clearAll() {
-        context.dataStore.edit { it.clear() }
+        store.edit { it.clear() }
     }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
-        context.dataStore.edit(block)
+        store.edit(block)
     }
 
     private companion object {

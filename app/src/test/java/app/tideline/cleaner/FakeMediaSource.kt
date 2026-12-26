@@ -167,3 +167,10 @@ fun testDatabase(context: android.content.Context): app.tideline.cleaner.data.lo
         context,
         app.tideline.cleaner.data.local.db.AppDatabase::class.java,
     ).allowMainThreadQueries().build()
+
+/** Preferences with a unique file per test so swipe counters never leak. */
+fun testPrefs(context: android.content.Context): app.tideline.cleaner.data.local.prefs.UserPreferences =
+    app.tideline.cleaner.data.local.prefs.UserPreferences(
+        context,
+        "test-" + java.util.UUID.randomUUID() + ".prefs",
+    )

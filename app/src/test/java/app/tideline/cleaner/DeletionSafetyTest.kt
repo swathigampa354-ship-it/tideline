@@ -33,7 +33,7 @@ class DeletionSafetyTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         source = FakeMediaSource((1L..10L).map { FakeMediaSource.item(it, sizeBytes = 2_000_000) })
-        graph = AppGraph(context, source, testDatabase(context))
+        graph = AppGraph(context, source, testDatabase(context), testPrefs(context))
         deletion = graph.deletion
     }
 
