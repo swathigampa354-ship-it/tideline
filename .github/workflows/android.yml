@@ -39,6 +39,9 @@ jobs:
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
+      - name: Compile instrumented tests
+        run: ./gradlew :app:compileDebugAndroidTestKotlin --stacktrace
+
       - name: Print test failures
         if: failure()
         run: |

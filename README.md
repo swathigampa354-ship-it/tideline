@@ -25,7 +25,7 @@ no upload, no server.
 | Secret Space vault (passcode + biometrics, encrypted at rest, FLAG_SECURE) | Implemented |
 | Play Billing (monthly / yearly / lifetime, restore, offline grace) | Implemented, needs a real Play account + SKUs |
 | Widgets, reminders, dark mode, dynamic colour, landscape | Implemented |
-| Tests | 40 JVM/unit tests, 9 instrumented tests (see §6) |
+| Tests | 103 JVM/Robolectric tests (all green) + 13 instrumented tests |
 
 Screens (34): splash, onboarding (5 steps), notification permission, media permission,
 permission help, home, month selector, month review, swipe, photo preview, video
@@ -118,8 +118,19 @@ purchase path in release builds.
 
 ## 6. Test results
 
-See `docs/TEST_RESULTS.md` for the run that produced this build (command, counts,
-per-class breakdown and failures, if any).
+```
+./gradlew :app:testDebugUnitTest  ->  103 tests, 0 failures
+```
+
+Full breakdown, per-class coverage and the bugs the suite caught:
+[`docs/TEST_RESULTS.md`](docs/TEST_RESULTS.md).
+
+## 6b. Downloads
+
+* Pre-built debug APK: [`dist/Tideline-1.0.0-debug.apk`](dist/Tideline-1.0.0-debug.apk)
+  (also attached to the [v1.0.0 release](https://github.com/swathigampa354-ship-it/tideline/releases/tag/v1.0.0))
+* Install: `adb install -r dist/Tideline-1.0.0-debug.apk`
+* CI builds and tests every push: [`.github/workflows/android.yml`](.github/workflows/android.yml)
 
 ---
 

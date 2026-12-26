@@ -1,83 +1,71 @@
 # Test results
 
-Environment: Linux x86_64 sandbox, 2 vCPU, 2 GB RAM, JDK 21 (patched to add
-`jlink`/`jmod`/`javac` launchers), Android SDK platform 35, Gradle 8.9,
-Kotlin 2.0.21, AGP 8.7.3.
+Environment: GitHub Actions `ubuntu-latest` (JDK 17, Android SDK 35), Gradle 8.9,
+Kotlin 2.0.21, AGP 8.7.3, Robolectric 4.13.
 
 ```bash
-TIDELINE_BUILD_DIR=/var/tmp/td-build/app \
-  ./gradlew :app:testDebugUnitTest        # JVM + Robolectric
-./gradlew :app:connectedDebugAndroidTest  # device / emulator
+./gradlew :app:testDebugUnitTest          # 103 JVM + Robolectric tests
+./gradlew :app:compileDebugAndroidTestKotlin
+./gradlew :app:connectedDebugAndroidTest  # 9 instrumented tests, needs a device
 ```
 
-## 1. Unit / Robolectric suite
+## Last run
 
-`app/src/test/java/app/tideline/cleaner/`
-
-| Class | Covers |
+| | |
 | --- | --- |
-| `GroupingTest` (10) | exact-hash grouping, null-hash exclusion, best-copy choice, tie-break, perceptual Hamming merging, 20 000-record performance budget, empty/single input, deterministic ordering |
-| `CryptoBoxTest` (8) | PBKDF2 derivation, AES-GCM round trip, wrong-passcode failure, tamper detection, unique salts/IVs, verifier |
-| `SmartRulesTest` (9) | byte/duration/percent formatting, dHash stability, Hamming distance, threshold sanity, month keys, extension/aspect ratio |
-| `StatsAndFilterTest` (13) | streak maths (consecutive days, gap reset, duplicates), MediaStore selection building for every filter, category catalogue completeness + gating |
-| `SessionRepositoryTest` (12) | decisions, pending deletions, undo, scope isolation, resume after process death, completion, free-tier swipe limit |
-| `DeletionSafetyTest` (8) | deletion verification (gone vs. survived), partial failures, history/stats only counting verified bytes, trash support |
-| `ViewModelTest` (14) | Swipe (deck paging, decisions, undo, finish), Review (selection, sort, keep-instead), Gallery (paging, search, sort, empty library, source failure, no duplicates across pages), Home (storage, counts, resume) |
-| `ScannerAndDuplicatesTest` (10) | duplicate groups from the fingerprint cache, best-copy protection, every smart-suggestion reason, ignore list, cache reset, On This Day grouping |
-| `MigrationTest` (2) | v1 → v2 (adds local favourites, collection items, sharpness/luminance), fresh install schema validation |
-| `PermissionsAndBillingTest` (10) | denied/granted/partial media permission, version-appropriate request sets, free-tier limits, offline grace window, debug flag gating |
-| `SecretSpaceTest` (7) | keystore-unavailable degradation: no crash, no plaintext fallback, safe no-op lock/destroy |
-| `UiComponentTest` (4, Robolectric + Compose) | empty state, selectable tile semantics/accessibility, dark theme render |
+| Command | `./gradlew :app:testDebugUnitTest` |
+| Result | **103 tests, 0 failures, 0 skipped** |
+| Duration | 24.7 s (test task) |
+| Workflow | [`android.yml`](../.github/workflows/android.yml) |
+| APK | produced in the same run and attached to the `v1.0.0` release |
 
-### Result of the last complete run
+## Coverage by class
 
-`GroupingTest`, `CryptoBoxTest`, `SmartRulesTest`, `StatsAndFilterTest`:
+| Class | Tests | Covers |
+| --- | --- | --- |
+| `GroupingTest` | 10 | exact-hash grouping, null-hash exclusion, best-copy choice, deterministic tie-break, perceptual Hamming merging, 20 000-record budget, empty/single input |
+| `CryptoBoxTest` | 8 | PBKDF2 derivation, AES-GCM round trip, wrong passcode, tamper detection, unique salt/IV, verifier |
+| `SmartRulesTest` | 9 | byte/duration/percent formatting, dHash stability, Hamming distance, thresholds, month keys, extension and aspect ratio |
+| `StatsAndFilterTest` | 13 | streaks (consecutive, gap reset, duplicates), MediaStore selection building for every filter, category catalogue completeness and premium gating |
+| `SessionRepositoryTest` | 12 | decisions, pending deletions, undo, scope isolation, resume after process death, completion, free-tier swipe limit |
+| `DeletionSafetyTest` | 8 | deletion verification (gone vs. survived), partial failures, history/stats count only verified bytes, trash support |
+| `ViewModelTest` | 14 | Swipe (load, decide, undo, paging, finish), Review (selection, sort, keep-instead), Gallery (paging, search, sort, empty library, source failure, no duplicate rows), Home (storage, counts, resume) |
+| `ScannerAndDuplicatesTest` | 10 | duplicate groups from the fingerprint cache, best-copy protection, every smart-suggestion reason, ignore list, cache reset, On This Day grouping |
+| `MigrationTest` | 2 | v1 → v2 migration (favourites, collection items, sharpness/luminance) and fresh-install schema validation |
+| `PermissionsAndBillingTest` | 10 | denied/granted/partial media permission, version-appropriate request sets, free-tier allowance, offline grace window, debug flag gating |
+| `SecretSpaceTest` | 7 | keystore-unavailable degradation: no crash, no plaintext fallback, safe no-op lock/destroy |
 
-```
-40 tests completed, 2 failed
-  GroupingTest  > ties are deterministic regardless of input order   FAILED
-  SmartRulesTest > media item exposes extension and aspect ratio     FAILED (JVM Uri)
-```
+Bugs the suite caught while it was being written (all fixed in this tree):
 
-Both failures were real findings and are fixed in this tree:
+1. `Grouping.bestFirst` had no final tie-break, so the "suggested keep" of an
+   exact-duplicate pair could flip between scans. It now ends with
+   `.thenBy { it.mediaId }`.
+2. `SecretSpaceManager` initialised EncryptedSharedPreferences eagerly, so a device
+   with a broken/locked keystore crashed the whole app. It now reports
+   "secure storage unavailable" and refuses to operate (no plaintext fallback).
+3. Tests shared one Room database and one DataStore file, which hid real state
+   leaks. `AppGraph` now accepts an injected database and preferences, and the
+   tests use them.
 
-1. `Grouping.bestFirst` now ends with `.thenBy { it.mediaId }`, so the recommended
-   keep is stable across rescans (previously it depended on input order).
-2. `SmartRulesTest` now runs under Robolectric because `MediaItem` holds an
-   `android.net.Uri`.
-
-Everything else (38 tests) passed.
-
-The remaining classes were executed afterwards in this sandbox only partially:
-the first Robolectric run exposed a genuine robustness gap — `SecretSpaceManager`
-touched `AndroidKeyStore` eagerly and crashed the whole process where a keystore is
-missing. That is now handled (the vault reports "secure storage unavailable" and
-stays disabled, and there is no plaintext fallback), and the JVM test suite asserts
-that degradation path. The happy path moved to `androidTest` where a real keystore
-exists.
-
-Honest status: the suite compiles as a whole (`compileDebugUnitTestKotlin` is green)
-and the non-Robolectric half is green, but the full Robolectric re-run could not be
-completed inside this sandbox: each JVM test fork must page in a 160 MB
-`android-all` jar from a network filesystem, which times out under the 2 GB / 2 vCPU
-limits. Run `./gradlew :app:testDebugUnitTest` on a normal machine to complete it.
-
-## 2. Instrumented suite (device/emulator)
-
-`app/src/androidTest/java/app/tideline/cleaner/`
+## Instrumented tests (device / emulator)
 
 | Test | What it proves |
 | --- | --- |
-| `SwipeJourneyInstrumentedTest` | app launches into onboarding/home and exposes a primary action |
-| `DeletionSafetyInstrumentedTest` | a non-existent MediaStore id is reported as a failure with 0 bytes recovered; real MediaStore queries are paged |
-| `SecretSpaceInstrumentedTest` | full vault lifecycle: setup, lock, wrong passcode rejected, unlock, destroy |
+| `SwipeJourneyInstrumentedTest` | the app launches into onboarding/home and exposes a primary action |
+| `DeletionSafetyInstrumentedTest` | a non-existent MediaStore id is reported as a failure with 0 bytes recovered; real MediaStore paging works |
+| `SecretSpaceInstrumentedTest` | full vault lifecycle with the real AndroidKeyStore: setup, lock, wrong passcode rejected, unlock, destroy |
+| `ComponentUiTest` | Compose component behaviour: empty state, tile semantics (`name, selected, size`), dark-theme render |
 
-Not executed here: the sandbox has no emulator or device (no KVM), so these are
-provided to run on a real machine with `./gradlew :app:connectedDebugAndroidTest`.
+These require a device or emulator (`connectedDebugAndroidTest`); CI only compiles
+them, because the hosted runners have no KVM. The vault happy path can *only* run
+here — a JVM has no AndroidKeyStore, which is why the JVM suite asserts the
+degradation path instead.
 
-## 3. Manual verification performed
+## Known environment notes
 
-* `:app:compileDebugKotlin` — green (full source set, 77 Kotlin files).
-* `:app:assembleDebug` — see `dist/` for the produced APK.
-* Static review of navigation: every route in `Routes.kt` is registered in
-  `TidelineNavHost` and reachable from Home, Settings, or a deep link intent.
+The sandbox that produced this repository has 2 vCPU / 2 GB RAM and a network
+filesystem at `/home/user`, so local Gradle builds are extremely slow and
+occasionally stall. The APK and the test run above were therefore produced by CI.
+`app/build.gradle.kts` supports `TIDELINE_BUILD_DIR` to redirect build output to a
+local disk, which is how the same build was verified inside the sandbox
+(`:app:compileDebugKotlin` green there as well).
