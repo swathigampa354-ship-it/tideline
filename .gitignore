@@ -1,0 +1,20 @@
+# Gradle / Android build output
+build/
+build-app/
+.gradle/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk.idsig
+*.jks
+*.keystore
+keystore.properties
+billing.properties
+secrets.properties
+# OS noise
+.DS_Store
+Thumbs.db
+.kotlin/
