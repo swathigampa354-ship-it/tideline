@@ -15,9 +15,9 @@ val billingProps = Properties().apply {
 fun prop(key: String, fallback: String): String =
     (billingProps.getProperty(key) ?: providers.gradleProperty(key).orNull ?: fallback)
 
-// Build output lives on the local disk: the workspace itself is a network
-// filesystem and incremental compiler output there is painfully slow.
-layout.buildDirectory.set(file(System.getenv("TIDELINE_BUILD_DIR") ?: "${rootDir}/build-app"))
+// Optionally redirect build output (e.g. to a local disk when the checkout
+// lives on a slow network filesystem). CI and normal checkouts use the default.
+System.getenv("TIDELINE_BUILD_DIR")?.let { layout.buildDirectory.set(file(it)) }
 
 android {
     namespace = "app.tideline.cleaner"
