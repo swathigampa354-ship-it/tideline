@@ -21,11 +21,15 @@ import app.tideline.cleaner.data.stats.StatsRepository
  * Hand-rolled dependency graph. Deliberately explicit: one place to see every
  * singleton, no annotation processing cost, and trivially swappable in tests.
  */
-class AppGraph(context: Context, mediaSourceOverride: MediaSource? = null) {
+class AppGraph(
+    context: Context,
+    mediaSourceOverride: MediaSource? = null,
+    databaseOverride: AppDatabase? = null,
+) {
     val appContext: Context = context.applicationContext
 
     val preferences: UserPreferences = UserPreferences(appContext)
-    val database: AppDatabase = AppDatabase.get(appContext)
+    val database: AppDatabase = databaseOverride ?: AppDatabase.get(appContext)
 
     val mediaSource: MediaSource = mediaSourceOverride ?: MediaStoreDataSource(appContext.contentResolver)
     val media: MediaRepository = MediaRepository(

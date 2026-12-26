@@ -38,7 +38,7 @@ class PermissionsAndBillingTest {
     @Test
     fun `denied media permission reports denied`() {
         deny(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
-        val vm = PermissionViewModel(AppGraph(context, FakeMediaSource()))
+        val vm = PermissionViewModel(AppGraph(context, FakeMediaSource(), testDatabase(context)))
         vm.refresh(context)
         assertEquals(MediaAccess.DENIED, vm.state.value.mediaAccess)
     }
@@ -46,14 +46,14 @@ class PermissionsAndBillingTest {
     @Test
     fun `granted images permission reports full access`() {
         grant(Manifest.permission.READ_MEDIA_IMAGES)
-        val vm = PermissionViewModel(AppGraph(context, FakeMediaSource()))
+        val vm = PermissionViewModel(AppGraph(context, FakeMediaSource(), testDatabase(context)))
         vm.refresh(context)
         assertEquals(MediaAccess.FULL, vm.state.value.mediaAccess)
     }
 
     @Test
     fun `partial media access is detected on android 14`() {
-        PermissionViewModel(AppGraph(context, FakeMediaSource())).let { vm ->
+        PermissionViewModel(AppGraph(context, FakeMediaSource(), testDatabase(context))).let { vm ->
             val ctx = context
             deny(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
             grant("android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
@@ -68,7 +68,7 @@ class PermissionsAndBillingTest {
 
     @Test
     fun `permission request sets are version appropriate`() {
-        val vm = PermissionViewModel(AppGraph(context, FakeMediaSource()))
+        val vm = PermissionViewModel(AppGraph(context, FakeMediaSource(), testDatabase(context)))
         val media = vm.mediaPermissions()
         assertTrue(media.isNotEmpty())
         assertTrue(media.any { it.contains("READ_MEDIA") || it == Manifest.permission.READ_EXTERNAL_STORAGE })
@@ -76,14 +76,14 @@ class PermissionsAndBillingTest {
 
     @Test
     fun `free entitlement allows the daily allowance then blocks`() = runTest {
-        val repo = EntitlementRepository(AppGraph(context, FakeMediaSource()).preferences)
+        val repo = EntitlementRepository(AppGraph(context, FakeMediaSource(), testDatabase(context)).preferences)
         assertEquals(EntitlementRepository.DAILY_FREE_SWIPES, repo.compute(AppPreferences(), 1_000L).dailyFreeSwipes)
         assertFalse(repo.compute(AppPreferences(), 1_000L).isPremium)
     }
 
     @Test
     fun `cached premium inside the grace window stays premium`() {
-        val repo = EntitlementRepository(AppGraph(context, FakeMediaSource()).preferences)
+        val repo = EntitlementRepository(AppGraph(context, FakeMediaSource(), testDatabase(context)).preferences)
         val now = 10_000_000L
         val prefs = AppPreferences(premiumCached = true, premiumCheckedAt = now - 1_000, premiumSource = "play")
         val entitlement = repo.compute(prefs, now)
@@ -94,7 +94,7 @@ class PermissionsAndBillingTest {
 
     @Test
     fun `cached premium outside the grace window expires`() {
-        val repo = EntitlementRepository(AppGraph(context, FakeMediaSource()).preferences)
+        val repo = EntitlementRepository(AppGraph(context, FakeMediaSource(), testDatabase(context)).preferences)
         val now = 100_000_000L
         val grace = 60_000L
         val prefs = AppPreferences(premiumCached = true, premiumCheckedAt = now - 120_000, premiumSource = "play")
@@ -105,7 +105,7 @@ class PermissionsAndBillingTest {
 
     @Test
     fun `never-cached premium is not premium`() {
-        val repo = EntitlementRepository(AppGraph(context, FakeMediaSource()).preferences)
+        val repo = EntitlementRepository(AppGraph(context, FakeMediaSource(), testDatabase(context)).preferences)
         val entitlement = repo.compute(AppPreferences(premiumCached = false), 5_000L)
         assertFalse(entitlement.isPremium)
         assertEquals("free", entitlement.source)
@@ -113,7 +113,7 @@ class PermissionsAndBillingTest {
 
     @Test
     fun `debug unlock only works when the build allows it`() {
-        val repo = EntitlementRepository(AppGraph(context, FakeMediaSource()).preferences)
+        val repo = EntitlementRepository(AppGraph(context, FakeMediaSource(), testDatabase(context)).preferences)
         val prefs = AppPreferences(debugUnlocked = true)
         assertFalse(repo.compute(prefs, 1L, debugAllowed = false).isPremium)
         assertTrue(repo.compute(prefs, 1L, debugAllowed = true).isPremium)
@@ -121,7 +121,7 @@ class PermissionsAndBillingTest {
 
     @Test
     fun `free swipe counter is separate per day`() {
-        val repo = EntitlementRepository(AppGraph(context, FakeMediaSource()).preferences)
+        val repo = EntitlementRepository(AppGraph(context, FakeMediaSource(), testDatabase(context)).preferences)
         val now = System.currentTimeMillis()
         val prefs = AppPreferences(swipesToday = 10, swipesDayEpoch = 1L) // stale day
         val entitlement = repo.compute(prefs, now)

@@ -33,7 +33,7 @@ class SecretSpaceTest {
 
     @Test
     fun `vault reports unavailable secure storage instead of crashing`() = runTest {
-        val graph = AppGraph(context, FakeMediaSource())
+        val graph = AppGraph(context, FakeMediaSource(), testDatabase(context))
         assertFalse(graph.secretSpace.isSecureStorageAvailable)
         assertFalse(graph.secretSpace.isConfigured)
         assertEquals(VaultState.NotConfigured, graph.secretSpace.state.value)
@@ -42,7 +42,7 @@ class SecretSpaceTest {
 
     @Test
     fun `setup fails cleanly without secure storage`() = runTest {
-        val graph = AppGraph(context, FakeMediaSource())
+        val graph = AppGraph(context, FakeMediaSource(), testDatabase(context))
         val result = graph.secretSpace.setup("correct-passcode".toCharArray())
         assertTrue(result.isFailure)
         assertFalse(graph.secretSpace.isConfigured)
@@ -52,7 +52,7 @@ class SecretSpaceTest {
 
     @Test
     fun `unlock cannot succeed without secure storage`() = runTest {
-        val graph = AppGraph(context, FakeMediaSource())
+        val graph = AppGraph(context, FakeMediaSource(), testDatabase(context))
         assertFalse(graph.secretSpace.unlock("correct-passcode".toCharArray()))
         assertFalse(graph.secretSpace.isUnlocked())
         graph.database.close()
@@ -60,7 +60,7 @@ class SecretSpaceTest {
 
     @Test
     fun `short passcodes are rejected before any storage is touched`() = runTest {
-        val graph = AppGraph(context, FakeMediaSource())
+        val graph = AppGraph(context, FakeMediaSource(), testDatabase(context))
         val result = graph.secretSpace.setup("123".toCharArray())
         assertTrue(result.isFailure)
         graph.database.close()
@@ -68,7 +68,7 @@ class SecretSpaceTest {
 
     @Test
     fun `locking an unconfigured vault stays not configured`() = runTest {
-        val graph = AppGraph(context, FakeMediaSource())
+        val graph = AppGraph(context, FakeMediaSource(), testDatabase(context))
         graph.secretSpace.lock()
         assertEquals(VaultState.NotConfigured, graph.secretSpace.state.value)
         graph.secretSpace.lockIfIdle(timeoutMinutes = 0)
@@ -78,7 +78,7 @@ class SecretSpaceTest {
 
     @Test
     fun `destroying an unconfigured vault is a safe no-op`() = runTest {
-        val graph = AppGraph(context, FakeMediaSource())
+        val graph = AppGraph(context, FakeMediaSource(), testDatabase(context))
         graph.secretSpace.destroyVault()
         assertEquals(VaultState.NotConfigured, graph.secretSpace.state.value)
         assertEquals(0, graph.secretSpace.count())
@@ -87,7 +87,7 @@ class SecretSpaceTest {
 
     @Test
     fun `locked vault exposes no items`() = runTest {
-        val graph = AppGraph(context, FakeMediaSource())
+        val graph = AppGraph(context, FakeMediaSource(), testDatabase(context))
         assertTrue(graph.secretSpace.items().isEmpty())
         graph.database.close()
     }

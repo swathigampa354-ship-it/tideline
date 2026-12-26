@@ -160,3 +160,10 @@ class FakeMediaSource(initial: List<MediaItem> = emptyList()) : MediaSource {
         )
     }
 }
+
+/** In-memory Room database so every test starts from a clean, isolated store. */
+fun testDatabase(context: android.content.Context): app.tideline.cleaner.data.local.db.AppDatabase =
+    androidx.room.Room.inMemoryDatabaseBuilder(
+        context,
+        app.tideline.cleaner.data.local.db.AppDatabase::class.java,
+    ).allowMainThreadQueries().build()

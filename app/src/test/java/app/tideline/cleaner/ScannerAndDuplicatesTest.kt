@@ -52,7 +52,7 @@ class ScannerAndDuplicatesTest {
                 ),
             ),
         )
-        graph = AppGraph(context, source)
+        graph = AppGraph(context, source, testDatabase(context))
     }
 
     @After
@@ -163,7 +163,7 @@ class ScannerAndDuplicatesTest {
                 FakeMediaSource.item(11, takenDaysAgo = 0).copy(dateTakenMs = cal.timeInMillis),
             ),
         )
-        val memoryGraph = AppGraph(context, memories)
+        val memoryGraph = AppGraph(context, memories, testDatabase(context))
         val grouped = memoryGraph.media.onThisDay()
         assertEquals(1, grouped.size)
         memoryGraph.database.close()

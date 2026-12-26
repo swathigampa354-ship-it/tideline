@@ -59,19 +59,7 @@ class SecretSpaceManager(
      * them (locked/unusable keystore, broken OEM keystore, unit-test JVM).
      * A null value disables the vault instead of crashing the app.
      */
-    private val securePrefs: SharedPreferences? by lazy {
-        runCatching {
-            val masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
-            EncryptedSharedPreferences.create(
-                SECURE_PREFS_FILE,
-                masterKeyAlias,
-                context,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-            )
-        }.onFailure { Log.w(TAG, "Encrypted storage unavailable: ${it.javaClass.simpleName}") }
-            .getOrNull()
-    }
+    private val securePrefs: SharedPreferences? = createSecurePrefs(context)
 
     /** False when the device cannot provide secure storage for the vault. */
     val isSecureStorageAvailable: Boolean
@@ -370,4 +358,23 @@ class SecretSpaceManager(
         private const val KEY_BIO_SEALED = "bio_sealed"
         private const val CHECK_VALUE = "tideline-vault-ok"
     }
+}
+
+/**
+ * Encrypted preferences, or null when the platform keystore cannot back them
+ * (broken or locked OEM keystore, or a JVM without AndroidKeyStore). The vault
+ * refuses to operate in that case rather than falling back to plaintext.
+ */
+private fun createSecurePrefs(context: Context): SharedPreferences? = try {
+    val masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
+    EncryptedSharedPreferences.create(
+        "tideline_secret",
+        masterKeyAlias,
+        context,
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+    )
+} catch (t: Throwable) {
+    Log.w("SecretSpace", "Encrypted storage unavailable: ${t.javaClass.simpleName}")
+    null
 }

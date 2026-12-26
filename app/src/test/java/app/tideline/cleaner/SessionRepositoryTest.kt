@@ -29,7 +29,7 @@ class SessionRepositoryTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         source = FakeMediaSource((1L..20L).map { FakeMediaSource.item(it) })
-        graph = AppGraph(context, source)
+        graph = AppGraph(context, source, testDatabase(context))
     }
 
     @After
@@ -101,7 +101,7 @@ class SessionRepositoryTest {
         graph.sessions.record(source.library[0], false, scope, "all_photos", "All photos", 20)
 
         // Simulate a cold start against the same database file.
-        val secondGraph = AppGraph(ApplicationProvider.getApplicationContext(), source)
+        val secondGraph = AppGraph(ApplicationProvider.getApplicationContext(), source, graph.database)
         val decisions = secondGraph.database.decisions().all(scope)
         assertEquals(1, decisions.size)
         assertFalse(decisions.first().keep)

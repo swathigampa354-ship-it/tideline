@@ -57,7 +57,7 @@ class ViewModelTest {
                 bucketId = "screens",
             ),
         )
-        graph = AppGraph(context, source)
+        graph = AppGraph(context, source, testDatabase(context))
     }
 
     @After
@@ -220,7 +220,7 @@ class ViewModelTest {
     @Test
     fun `gallery handles an empty library without crashing`() = runTest {
         val emptySource = FakeMediaSource(emptyList())
-        val emptyGraph = AppGraph(ApplicationProvider.getApplicationContext(), emptySource)
+        val emptyGraph = AppGraph(ApplicationProvider.getApplicationContext(), emptySource, testDatabase(ApplicationProvider.getApplicationContext()))
         val vm = GalleryViewModel(emptyGraph)
         vm.start(GallerySource.Category(CategoryCatalog.SCREENSHOTS), "Screenshots")
         advanceUntilIdle()
